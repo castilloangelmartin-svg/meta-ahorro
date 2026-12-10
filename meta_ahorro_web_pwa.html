@@ -1,0 +1,2062 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#050811" />
+  <meta name="description" content="Meta Ahorro - Gestión financiera personal multimoneda, metas con ritmo de ahorro, gráficas y respaldo JSON/CSV." />
+  <title>Meta Ahorro · Web & Desktop PWA</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            night: {
+              bg: '#050811',
+              surface: '#101829',
+              elevated: '#1E293B',
+              emerald: '#00E676',
+              emeraldDark: '#00210E',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --font-scale: 1;
+    }
+    html {
+      font-size: calc(16px * var(--font-scale));
+      font-family: 'Inter', sans-serif;
+    }
+    /* High contrast text outline matching Android app option */
+    .high-contrast-mode * {
+      font-weight: 700 !important;
+    }
+    .dark.high-contrast-mode * {
+      text-shadow: 1.5px 1.5px 2px rgba(0, 0, 0, 0.95);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#050811] dark:text-white min-h-screen transition-colors duration-200 selection:bg-[#00E676] selection:text-[#00210E]">
+
+  <!-- ==================== LOCK SCREEN (PIN 4 DIGITS) ==================== -->
+  <div id="lockScreen" class="hidden fixed inset-0 z-50 bg-slate-50 dark:bg-[#050811] flex flex-col items-center justify-center p-6">
+    <div class="w-full max-w-sm bg-white dark:bg-[#101829] border border-slate-200 dark:border-slate-700/70 rounded-3xl p-8 text-center shadow-2xl animate-pop">
+      <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/15 text-emerald-600 dark:text-[#00E676] flex items-center justify-center mb-4">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+      <h2 class="text-xl font-extrabold mb-1" data-i18n="unlockTitle">Meta Ahorro Bloqueada</h2>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mb-6" data-i18n="unlockSubtitle">Ingresa tu PIN de 4 dígitos para continuar</p>
+
+      <input
+        id="unlockPinInput"
+        type="password"
+        inputmode="numeric"
+        maxlength="4"
+        placeholder="••••"
+        class="w-44 mx-auto text-center text-2xl tracking-[0.6em] font-bold py-3 px-4 rounded-2xl bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500 dark:focus:border-[#00E676]"
+      />
+      <p id="unlockPinError" class="hidden text-xs text-rose-500 font-semibold mt-3" data-i18n="wrongPinError">PIN incorrecto. Intenta de nuevo.</p>
+    </div>
+  </div>
+
+  <!-- ==================== CELEBRATION FIREWORKS OVERLAY ==================== -->
+  <div id="celebrationOverlay" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-6 cursor-pointer" onclick="closeCelebration()">
+    <canvas id="fireworksCanvas" class="fixed inset-0 pointer-events-none"></canvas>
+    <div class="relative z-10 max-w-sm w-full bg-white dark:bg-[#101829] border-2 border-emerald-500 dark:border-[#00E676] rounded-3xl p-7 text-center shadow-2xl animate-pop" onclick="event.stopPropagation()">
+      <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 text-emerald-600 dark:text-[#00E676] flex items-center justify-center text-3xl mb-3">
+        🎆
+      </div>
+      <h3 class="text-2xl font-extrabold text-emerald-600 dark:text-[#00E676] mb-1" data-i18n="celebrationTitle">¡Meta Alcanzada!</h3>
+      <p id="celebrationGoalLabel" class="text-sm text-slate-600 dark:text-slate-300 mb-5"></p>
+      <button onclick="closeCelebration()" class="w-full py-3 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-500 dark:bg-[#00E676] dark:hover:bg-[#00c865] text-white dark:text-[#00210E] transition">
+        <span data-i18n="done">¡Genial!</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toastBanner" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-2xl bg-slate-900 dark:bg-[#1E293B] text-white text-sm font-semibold shadow-xl border border-slate-700/70"></div>
+
+  <!-- ==================== TOP APP BAR ==================== -->
+  <header class="sticky top-0 z-30 bg-slate-50/90 dark:bg-[#050811]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <button
+          onclick="toggleDrawer(true)"
+          aria-label="Configuración"
+          class="p-2.5 rounded-xl hover:bg-slate-200/70 dark:hover:bg-[#101829] text-slate-700 dark:text-slate-200 transition"
+        >
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-extrabold tracking-tight" data-i18n="appTitle">Meta Ahorro</h1>
+            <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-[#00E676]">Web PWA</span>
+          </div>
+          <p id="greetingSubtitle" class="hidden text-xs font-semibold text-emerald-600 dark:text-[#00E676]"></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Install PWA button (shown when browser supports install prompt) -->
+        <button
+          id="installPwaBtn"
+          onclick="promptInstallPwa()"
+          class="hidden items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600/15 dark:bg-[#00E676]/15 text-emerald-700 dark:text-[#00E676] hover:bg-emerald-600/25 transition"
+        >
+          <span>📲</span>
+          <span data-i18n="installAppBtn">Instalar App</span>
+        </button>
+
+        <!-- Display currency button -->
+        <button
+          onclick="openCurrencyModal()"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-bold bg-white dark:bg-[#101829] border border-slate-200 dark:border-slate-700/80 hover:border-emerald-500 dark:hover:border-[#00E676] transition"
+        >
+          <span class="text-xs text-slate-500 dark:text-slate-400" data-i18n="currencyBtn">Moneda</span>
+          <span id="headerCurrencyBadge" class="text-emerald-600 dark:text-[#00E676]">🇳🇮 NIO</span>
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN DASHBOARD ==================== -->
+  <main class="max-w-3xl mx-auto px-4 pt-5 pb-28 space-y-5">
+    <!-- Total Saved Summary Card -->
+    <section
+      onclick="openCurrencyModal()"
+      class="cursor-pointer bg-white dark:bg-[#101829] border border-slate-300/90 dark:border-slate-700/80 hover:border-emerald-500 dark:hover:border-[#00E676] rounded-2xl p-5 shadow-sm transition"
+    >
+      <div class="flex items-center justify-between">
+        <p id="totalSavedLabel" class="text-sm font-semibold text-slate-600 dark:text-slate-300">Total Ahorrado · Córdoba nicaragüense</p>
+        <span class="text-xs font-medium text-slate-400" data-i18n="tapToChangeCurrency">Cambiar divisa ↗</span>
+      </div>
+      <div class="mt-2 flex flex-wrap items-center gap-2.5">
+        <span id="totalSavedAmount" class="text-3xl sm:text-4xl font-extrabold text-emerald-600 dark:text-[#00E676] tracking-tight">🇳🇮 C$ 0.00</span>
+        <span id="totalSavedCodeBadge" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-[#00E676]">NIO</span>
+      </div>
+      <p id="totalUsdEquivalent" class="mt-1.5 text-sm text-slate-500 dark:text-slate-400">Equivalente: US$ 0.00</p>
+    </section>
+
+    <!-- Active Goals List -->
+    <section id="activeGoalsContainer" class="space-y-4"></section>
+
+    <!-- Archived Goals Accordion -->
+    <section id="archivedGoalsSection" class="hidden space-y-3">
+      <button
+        onclick="toggleArchivedSection()"
+        class="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-white dark:bg-[#101829] border border-slate-200 dark:border-slate-700/80 text-sm font-bold hover:border-slate-400 transition"
+      >
+        <span id="archivedGoalsTitle">Metas archivadas (0)</span>
+        <svg id="archivedChevron" class="w-5 h-5 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+      <div id="archivedGoalsContainer" class="hidden space-y-4"></div>
+    </section>
+  </main>
+
+  <!-- ==================== FLOATING ACTION BUTTON (+) ==================== -->
+  <button
+    onclick="openGoalModal()"
+    aria-label="Nueva Meta"
+    class="fixed bottom-6 right-6 z-30 flex items-center gap-2 px-5 py-4 rounded-2xl font-extrabold bg-emerald-600 hover:bg-emerald-500 dark:bg-[#00E676] dark:hover:bg-[#00c865] text-white dark:text-[#00210E] shadow-lg shadow-emerald-500/25 transition active:scale-95"
+  >
+    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+      <line x1="12" y1="5" x2="12" y2="19"></line>
+      <line x1="5" y1="12" x2="19" y2="12"></line>
+    </svg>
+    <span class="hidden sm:inline" data-i18n="newGoalBtn">Nueva Meta</span>
+  </button>
+
+  <!-- ==================== SETTINGS DRAWER ==================== -->
+  <div id="drawerBackdrop" onclick="toggleDrawer(false)" class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs"></div>
+  <aside
+    id="settingsDrawer"
+    class="fixed top-0 left-0 bottom-0 z-50 w-full max-w-[360px] bg-slate-50 dark:bg-[#101829] border-r border-slate-200 dark:border-slate-800 transform -translate-x-full transition-transform duration-250 overflow-y-auto p-5 space-y-4"
+  >
+    <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+      <h2 class="text-xl font-extrabold" data-i18n="settingsTitle">Configuración</h2>
+      <button onclick="toggleDrawer(false)" class="p-2 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <!-- 1. Perfil -->
+    <div class="p-3.5 rounded-2xl bg-white dark:bg-[#050811]/60 border border-slate-200 dark:border-slate-700/60 space-y-2.5">
+      <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-[#00E676]" data-i18n="profileSection">Perfil</h3>
+      <div class="flex gap-2">
+        <input
+          id="userNameInput"
+          type="text"
+          placeholder="Tu nombre..."
+          class="flex-1 px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-[#101829] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500"
+        />
+        <button onclick="saveUserName()" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-emerald-600 dark:bg-[#00E676] text-white dark:text-[#00210E]">
+          <span data-i18n="save">Guardar</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. Seguridad y Bloqueo (PIN) -->
+    <div class="p-3.5 rounded-2xl bg-white dark:bg-[#050811]/60 border border-slate-200 dark:border-slate-700/60 space-y-3">
+      <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-[#00E676]" data-i18n="securitySection">Seguridad y bloqueo</h3>
+      <label class="flex items-center justify-between cursor-pointer">
+        <span class="text-sm font-medium" data-i18n="pinLockLabel">Bloquear app con PIN (4 dígitos)</span>
+        <input id="pinLockToggle" type="checkbox" onchange="handlePinToggle(this.checked)" class="w-5 h-5 accent-emerald-500 rounded" />
+      </label>
+      <div id="pinSetupBox" class="hidden pt-1 flex gap-2">
+        <input
+          id="newPinInput"
+          type="password"
+          inputmode="numeric"
+          maxlength="4"
+          placeholder="Nuevo PIN (4 dígitos)"
+          class="flex-1 px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-[#101829] border border-slate-300 dark:border-slate-700"
+        />
+        <button onclick="confirmSetPin()" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 dark:bg-[#00E676] text-white dark:text-[#00210E]">OK</button>
+      </div>
+    </div>
+
+    <!-- 3. Copia de seguridad (Compatible con Android JSON y CSV) -->
+    <div class="p-3.5 rounded-2xl bg-white dark:bg-[#050811]/60 border border-slate-200 dark:border-slate-700/60 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-[#00E676]" data-i18n="backupSection">Copia de seguridad</h3>
+        <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Android Sync</span>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400" data-i18n="backupHint">Compatible directamente con los respaldos JSON y CSV de Meta Ahorro Android.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="exportBackup(false)" class="py-2 px-3 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:border-emerald-500 transition">
+          📤 <span data-i18n="exportJsonBtn">Exportar JSON</span>
+        </button>
+        <button onclick="exportBackup(true)" class="py-2 px-3 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:border-emerald-500 transition">
+          📊 <span data-i18n="exportCsvBtn">Exportar CSV</span>
+        </button>
+      </div>
+      <label class="block w-full text-center py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 dark:bg-[#00E676] dark:hover:bg-[#00c865] text-white dark:text-[#00210E] cursor-pointer transition">
+        📥 <span data-i18n="importBackupBtn">Importar copia (JSON / CSV)</span>
+        <input id="importFileInput" type="file" accept=".json,.csv,application/json,text/csv" onchange="importBackupFile(event)" class="hidden" />
+      </label>
+    </div>
+
+    <!-- 4. Tema -->
+    <div class="p-3.5 rounded-2xl bg-white dark:bg-[#050811]/60 border border-slate-200 dark:border-slate-700/60 space-y-2.5">
+      <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-[#00E676]" data-i18n="themeSection">Tema</h3>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="themeLightBtn" onclick="setDarkMode(false)" class="py-2 px-3 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 transition">
+          ☀️ <span data-i18n="lightMode">Claro</span>
+        </button>
+        <button id="themeDarkBtn" onclick="setDarkMode(true)" class="py-2 px-3 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 transition">
+          🌙 <span data-i18n="darkMode">Oscuro</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 5. Idioma -->
+    <div class="p-3.5 rounded-2xl bg-white dark:bg-[#050811]/60 border border-slate-200 dark:border-slate-700/60 space-y-2.5">
+      <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-[#00E676]" data-i18n="languageSection">Idioma</h3>
+      <select
+        id="languageSelect"
+        onchange="setLanguage(this.value)"
+        class="w-full px-3 py-2 text-sm font-semibold rounded-xl bg-slate-100 dark:bg-[#101829] border border-slate-300 dark:border-slate-700 focus:outline-none"
+      >
+        <option value="es">🇳🇮 Español (Latinoamérica)</option>
+        <option value="en">🇺🇸 English</option>
+      </select>
+    </div>
+
+    <!-- 6. Texto y Accesibilidad -->
+    <div class="p-3.5 rounded-2xl bg-white dark:bg-[#050811]/60 border border-slate-200 dark:border-slate-700/60 space-y-3">
+      <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-[#00E676]" data-i18n="accessibilitySection">Texto y accesibilidad</h3>
+      <div>
+        <div class="flex justify-between text-xs font-semibold mb-1">
+          <span data-i18n="textSize">Tamaño de letra</span>
+          <span id="fontScaleLabel" class="text-emerald-600 dark:text-[#00E676]">100%</span>
+        </div>
+        <input
+          id="fontScaleRange"
+          type="range"
+          min="0.85"
+          max="1.30"
+          step="0.05"
+          value="1"
+          oninput="setFontScale(this.value)"
+          class="w-full accent-emerald-500 cursor-pointer"
+        />
+        <div class="flex justify-between text-[10px] text-slate-400">
+          <span>85%</span>
+          <span>100%</span>
+          <span>115%</span>
+          <span>130%</span>
+        </div>
+      </div>
+
+      <label class="flex items-center justify-between cursor-pointer pt-1">
+        <span class="text-sm font-medium" data-i18n="highContrast">Alto contraste</span>
+        <input id="highContrastToggle" type="checkbox" onchange="setHighContrast(this.checked)" class="w-5 h-5 accent-emerald-500 rounded" />
+      </label>
+    </div>
+  </aside>
+
+  <!-- ==================== MODAL: CREATE / EDIT GOAL ==================== -->
+  <div id="goalModal" class="hidden fixed inset-0 z-40 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-[#101829] border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto animate-pop">
+      <h3 id="goalModalTitle" class="text-xl font-extrabold mb-4">Nueva Meta</h3>
+      <form id="goalForm" onsubmit="submitGoalForm(event)" class="space-y-3.5">
+        <input type="hidden" id="editGoalId" />
+
+        <div>
+          <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400" data-i18n="goalNameLabel">Nombre de la meta</label>
+          <input id="goalNameInput" type="text" required placeholder="Ej. Fondo de emergencia" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div id="goalCurrencyGroup">
+          <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400" data-i18n="goalCurrencyLabel">Moneda de la meta</label>
+          <select id="goalCurrencySelect" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 focus:outline-none"></select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400" data-i18n="targetAmountLabel">Monto objetivo</label>
+            <input id="goalTargetInput" type="number" step="any" min="0.01" required placeholder="1000" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div id="goalInitialGroup">
+            <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400" data-i18n="initialDepositLabel">Abono inicial</label>
+            <input id="goalInitialInput" type="number" step="any" min="0" value="0" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-bold text-slate-500 dark:text-slate-400" data-i18n="deadlineLabel">Fecha límite (opcional)</label>
+            <button type="button" onclick="document.getElementById('goalDeadlineInput').value=''" class="text-xs text-rose-500 font-semibold hover:underline" data-i18n="clearDeadline">Quitar</button>
+          </div>
+          <input id="goalDeadlineInput" type="date" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <!-- Emoji & Color Customization -->
+        <div>
+          <label class="block text-xs font-bold mb-1.5 text-slate-500 dark:text-slate-400" data-i18n="customizeIconColor">Ícono y color</label>
+          <div id="emojiPickerGrid" class="flex flex-wrap gap-1.5 mb-3"></div>
+          <div id="colorPickerRow" class="flex items-center gap-2.5"></div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeModal('goalModal')" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="cancel">Cancelar</button>
+          <button type="submit" id="goalSubmitBtn" class="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-emerald-600 dark:bg-[#00E676] text-white dark:text-[#00210E]">Crear</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: TRANSACTION (DEPOSIT / WITHDRAW / EDIT) ==================== -->
+  <div id="txModal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-[#101829] border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-2xl animate-pop">
+      <h3 id="txModalTitle" class="text-xl font-extrabold mb-4">Movimiento</h3>
+      <form id="txForm" onsubmit="submitTxForm(event)" class="space-y-3.5">
+        <input type="hidden" id="txGoalId" />
+        <input type="hidden" id="editTxId" />
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="txTypeDepositBtn" onclick="setTxType(true)" class="py-2.5 rounded-xl text-sm font-extrabold border transition">+ Abonar</button>
+          <button type="button" id="txTypeWithdrawBtn" onclick="setTxType(false)" class="py-2.5 rounded-xl text-sm font-extrabold border transition">- Retirar</button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400" data-i18n="movementCurrencyLabel">Moneda del movimiento</label>
+          <select id="txCurrencySelect" onchange="updateTxConversionPreview()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 focus:outline-none"></select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400" data-i18n="amountLabel">Monto</label>
+          <input id="txAmountInput" type="number" step="any" min="0.01" required oninput="updateTxConversionPreview()" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500" />
+          <p id="txConversionPreview" class="hidden mt-1 text-xs font-semibold text-emerald-600 dark:text-[#00E676]"></p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold mb-1 text-slate-500 dark:text-slate-400" data-i18n="noteLabel">Nota (opcional)</label>
+          <input id="txNoteInput" type="text" placeholder="Ej. Ahorro quincenal" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeModal('txModal')" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="cancel">Cancelar</button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-emerald-600 dark:bg-[#00E676] text-white dark:text-[#00210E]" data-i18n="save">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: HISTORY & GROWTH CHART ==================== -->
+  <div id="historyModal" class="hidden fixed inset-0 z-40 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-white dark:bg-[#101829] border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-2xl max-h-[90vh] flex flex-col animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="historyModalTitle" class="text-lg font-extrabold truncate pr-2">Historial</h3>
+        <button onclick="closeModal('historyModal')" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div id="historyChartWrapper" class="mb-3">
+        <p class="text-xs font-extrabold uppercase tracking-wider mb-1" id="historyChartTitle" data-i18n="progressChartTitle">Evolución del ahorro</p>
+        <div class="w-full h-32 rounded-2xl bg-slate-100/80 dark:bg-[#050811]/80 border border-slate-200 dark:border-slate-800 p-2">
+          <canvas id="growthChartCanvas" class="w-full h-full"></canvas>
+        </div>
+      </div>
+
+      <div id="historyListContainer" class="flex-1 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800 pr-1"></div>
+
+      <div class="pt-3 mt-2 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+        <button onclick="closeModal('historyModal')" class="px-5 py-2 rounded-xl text-sm font-bold bg-slate-200 dark:bg-slate-800 hover:opacity-90" data-i18n="close">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CURRENCIES & LIVE EXCHANGE RATES ==================== -->
+  <div id="currencyModal" class="hidden fixed inset-0 z-40 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white dark:bg-[#101829] border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-2xl max-h-[90vh] flex flex-col animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-extrabold" data-i18n="selectCurrencyTitle">Moneda de visualización y tasas</h3>
+        <button onclick="closeModal('currencyModal')" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <button
+        id="syncRatesBtn"
+        onclick="syncLiveRates()"
+        class="w-full mb-2 py-2.5 px-4 rounded-xl text-xs font-extrabold border border-emerald-500/60 dark:border-[#00E676]/60 text-emerald-700 dark:text-[#00E676] hover:bg-emerald-500/10 flex items-center justify-center gap-2 transition"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <polyline points="1 20 1 14 7 14"></polyline>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+        </svg>
+        <span id="syncRatesLabel" data-i18n="syncRatesBtn">Actualizar tasas en vivo (Internet)</span>
+      </button>
+      <p id="ratesSyncStatusText" class="hidden text-xs font-semibold text-emerald-600 dark:text-[#00E676] mb-2 text-center"></p>
+
+      <input
+        id="currencySearchInput"
+        type="text"
+        oninput="renderCurrencyList()"
+        placeholder="Buscar moneda (NIO, USD, EUR, MXN...)"
+        class="w-full mb-2 px-3.5 py-2 text-sm rounded-xl bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 focus:outline-none"
+      />
+
+      <div id="currencyListContainer" class="flex-1 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800 pr-1"></div>
+
+      <div class="pt-3 mt-2 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+        <button onclick="closeModal('currencyModal')" class="px-5 py-2 rounded-xl text-sm font-bold bg-emerald-600 dark:bg-[#00E676] text-white dark:text-[#00210E]" data-i18n="done">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DELETE GOAL CONFIRMATION ==================== -->
+  <div id="deleteConfirmModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-[#101829] border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-2xl animate-pop">
+      <h3 class="text-lg font-extrabold text-rose-500 mb-2" data-i18n="deleteGoalTitle">¿Eliminar meta?</h3>
+      <p id="deleteConfirmMsg" class="text-sm text-slate-600 dark:text-slate-300 mb-5"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('deleteConfirmModal')" class="px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-800" data-i18n="cancel">Cancelar</button>
+        <button id="confirmDeleteGoalBtn" class="px-4 py-2 rounded-xl text-sm font-extrabold bg-rose-600 hover:bg-rose-500 text-white" data-i18n="delete">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION LOGIC & PWA SETUP ==================== -->
+  <script>
+    // 1. CURRENCIES CATALOG (Matching Android CurrencyUtils)
+    const CURRENCIES = [
+      { code: 'NIO', name: 'Córdoba nicaragüense', symbol: 'C$', flag: '🇳🇮', defaultRateToUsd: 36.80 },
+      { code: 'USD', name: 'Dólar estadounidense', symbol: 'US$', flag: '🇺🇸', defaultRateToUsd: 1.00 },
+      { code: 'EUR', name: 'Euro', symbol: '€', flag: '🇪🇺', defaultRateToUsd: 0.92 },
+      { code: 'MXN', name: 'Peso mexicano', symbol: 'MX$', flag: '🇲🇽', defaultRateToUsd: 20.15 },
+      { code: 'CRC', name: 'Colón costarricense', symbol: '₡', flag: '🇨🇷', defaultRateToUsd: 512.00 },
+      { code: 'COP', name: 'Peso colombiano', symbol: 'COL$', flag: '🇨🇴', defaultRateToUsd: 4350.00 },
+      { code: 'ARS', name: 'Peso argentino', symbol: 'AR$', flag: '🇦🇷', defaultRateToUsd: 1020.00 },
+      { code: 'CLP', name: 'Peso chileno', symbol: 'CLP$', flag: '🇨🇱', defaultRateToUsd: 975.00 },
+      { code: 'PEN', name: 'Sol peruano', symbol: 'S/', flag: '🇵🇪', defaultRateToUsd: 3.75 },
+      { code: 'BRL', name: 'Real brasileño', symbol: 'R$', flag: '🇧🇷', defaultRateToUsd: 5.85 },
+      { code: 'GBP', name: 'Libra esterlina', symbol: '£', flag: '🇬🇧', defaultRateToUsd: 0.79 }
+    ];
+
+    const GOAL_EMOJIS = ['🎯', '✈️', '🛡️', '📱', '🚗', '🏠', '💻', '🎓', '💍', '🏥', '🎸', '💰'];
+    const GOAL_COLORS = ['#00E676', '#00B0FF', '#FFD600', '#FF4081', '#B388FF', '#FF6E40'];
+
+    // 2. TRANSLATIONS (Spanish default + English)
+    const I18N = {
+      es: {
+        appTitle: 'Meta Ahorro',
+        helloUser: 'Hola, %s',
+        currencyBtn: 'Moneda',
+        installAppBtn: 'Instalar App',
+        totalSaved: 'Total Ahorrado',
+        tapToChangeCurrency: 'Cambiar divisa ↗',
+        equivalent: 'Equivalente',
+        newGoalBtn: 'Nueva Meta',
+        newGoalTitle: 'Nueva Meta',
+        editGoalTitle: 'Editar Meta',
+        goalNameLabel: 'Nombre de la meta',
+        goalCurrencyLabel: 'Moneda de la meta',
+        targetAmountLabel: 'Monto objetivo',
+        initialDepositLabel: 'Abono inicial',
+        deadlineLabel: 'Fecha límite (opcional)',
+        clearDeadline: 'Quitar',
+        customizeIconColor: 'Ícono y color',
+        create: 'Crear',
+        save: 'Guardar',
+        cancel: 'Cancelar',
+        close: 'Cerrar',
+        done: 'Listo',
+        delete: 'Eliminar',
+        saved: 'Ahorrado',
+        goal: 'Meta',
+        remaining: 'Faltan',
+        goalReached: '¡Meta alcanzada!',
+        completedBadge: '✓ Completada',
+        depositBtn: '+ Abonar',
+        historyBtn: 'Historial',
+        archiveBtn: 'Archivar',
+        unarchiveBtn: 'Restaurar',
+        archivedGoalsTitle: 'Metas archivadas (%d)',
+        deleteGoalTitle: '¿Eliminar meta?',
+        deleteGoalMsg: 'Se eliminará "%s" y todo su historial de movimientos. Esta acción no se puede deshacer.',
+        movementTitle: 'Movimiento',
+        editMovementTitle: 'Editar movimiento',
+        depositChip: '+ Abonar',
+        withdrawChip: '- Retirar',
+        movementCurrencyLabel: 'Moneda del movimiento',
+        amountLabel: 'Monto',
+        noteLabel: 'Nota (opcional)',
+        noMovements: 'Aún no hay movimientos registrados en esta meta.',
+        progressChartTitle: 'Evolución del ahorro',
+        selectCurrencyTitle: 'Moneda de visualización y tasas',
+        syncRatesBtn: 'Actualizar tasas en vivo (Internet)',
+        syncingRates: 'Actualizando tasas...',
+        ratesSyncedOk: 'Tasas actualizadas correctamente ✓',
+        ratesSyncedFail: 'Sin conexión: usando tasas guardadas',
+        settingsTitle: 'Configuración',
+        profileSection: 'Perfil',
+        securitySection: 'Seguridad y bloqueo',
+        pinLockLabel: 'Bloquear app con PIN (4 dígitos)',
+        backupSection: 'Copia de seguridad',
+        backupHint: 'Compatible directamente con los respaldos JSON y CSV de Meta Ahorro Android.',
+        exportJsonBtn: 'Exportar JSON',
+        exportCsvBtn: 'Exportar CSV',
+        importBackupBtn: 'Importar copia (JSON / CSV)',
+        themeSection: 'Tema',
+        lightMode: 'Claro',
+        darkMode: 'Oscuro',
+        languageSection: 'Idioma',
+        accessibilitySection: 'Texto y accesibilidad',
+        textSize: 'Tamaño de letra',
+        highContrast: 'Alto contraste',
+        unlockTitle: 'Meta Ahorro Bloqueada',
+        unlockSubtitle: 'Ingresa tu PIN de 4 dígitos para continuar',
+        wrongPinError: 'PIN incorrecto. Intenta de nuevo.',
+        celebrationTitle: '¡Meta Alcanzada!',
+        celebrationSubtitle: 'Completaste el 100% de "%s"',
+        emptyGoalsTitle: 'Comienza tu primer ahorro',
+        emptyGoalsDesc: 'Crea una meta con tu moneda local, fecha límite y seguimiento automático semanal o mensual.',
+        createFirstGoalBtn: 'Crear mi primera meta',
+        quickIdeasTitle: 'Ideas rápidas para empezar:',
+        ideaTrip: 'Viaje',
+        ideaEmergency: 'Fondo de emergencia',
+        ideaNewPhone: 'Celular nuevo',
+        paceSummary: '%s/sem · %s/mes',
+        backupSuccessMsg: 'Respaldo aplicado correctamente ✓',
+        backupErrorMsg: 'No se pudo leer el archivo seleccionado'
+      },
+      en: {
+        appTitle: 'Meta Ahorro',
+        helloUser: 'Hello, %s',
+        currencyBtn: 'Currency',
+        installAppBtn: 'Install App',
+        totalSaved: 'Total Saved',
+        tapToChangeCurrency: 'Change currency ↗',
+        equivalent: 'Equivalent',
+        newGoalBtn: 'New Goal',
+        newGoalTitle: 'New Goal',
+        editGoalTitle: 'Edit Goal',
+        goalNameLabel: 'Goal name',
+        goalCurrencyLabel: 'Goal currency',
+        targetAmountLabel: 'Target amount',
+        initialDepositLabel: 'Initial deposit',
+        deadlineLabel: 'Deadline (optional)',
+        clearDeadline: 'Clear',
+        customizeIconColor: 'Icon & color',
+        create: 'Create',
+        save: 'Save',
+        cancel: 'Cancel',
+        close: 'Close',
+        done: 'Done',
+        delete: 'Delete',
+        saved: 'Saved',
+        goal: 'Goal',
+        remaining: 'Remaining',
+        goalReached: 'Goal reached!',
+        completedBadge: '✓ Completed',
+        depositBtn: '+ Deposit',
+        historyBtn: 'History',
+        archiveBtn: 'Archive',
+        unarchiveBtn: 'Restore',
+        archivedGoalsTitle: 'Archived goals (%d)',
+        deleteGoalTitle: 'Delete goal?',
+        deleteGoalMsg: '"%s" and all its transaction history will be deleted permanently.',
+        movementTitle: 'Transaction',
+        editMovementTitle: 'Edit transaction',
+        depositChip: '+ Deposit',
+        withdrawChip: '- Withdraw',
+        movementCurrencyLabel: 'Transaction currency',
+        amountLabel: 'Amount',
+        noteLabel: 'Note (optional)',
+        noMovements: 'No transactions recorded for this goal yet.',
+        progressChartTitle: 'Savings growth',
+        selectCurrencyTitle: 'Display currency & exchange rates',
+        syncRatesBtn: 'Sync live rates (Internet)',
+        syncingRates: 'Syncing rates...',
+        ratesSyncedOk: 'Exchange rates updated ✓',
+        ratesSyncedFail: 'Offline: using saved rates',
+        settingsTitle: 'Settings',
+        profileSection: 'Profile',
+        securitySection: 'Security & Lock',
+        pinLockLabel: 'Lock app with 4-digit PIN',
+        backupSection: 'Backup & Restore',
+        backupHint: 'Fully compatible with Meta Ahorro Android JSON and CSV backups.',
+        exportJsonBtn: 'Export JSON',
+        exportCsvBtn: 'Export CSV',
+        importBackupBtn: 'Import backup (JSON / CSV)',
+        themeSection: 'Theme',
+        lightMode: 'Light',
+        darkMode: 'Dark',
+        languageSection: 'Language',
+        accessibilitySection: 'Text & Accessibility',
+        textSize: 'Font size',
+        highContrast: 'High contrast',
+        unlockTitle: 'Meta Ahorro Locked',
+        unlockSubtitle: 'Enter your 4-digit PIN to continue',
+        wrongPinError: 'Incorrect PIN. Please try again.',
+        celebrationTitle: 'Goal Reached!',
+        celebrationSubtitle: 'You completed 100% of "%s"',
+        emptyGoalsTitle: 'Start your first savings goal',
+        emptyGoalsDesc: 'Create a goal in your local currency with an optional deadline and weekly/monthly pace.',
+        createFirstGoalBtn: 'Create my first goal',
+        quickIdeasTitle: 'Quick ideas to start:',
+        ideaTrip: 'Trip',
+        ideaEmergency: 'Emergency fund',
+        ideaNewPhone: 'New phone',
+        paceSummary: '%s/wk · %s/mo',
+        backupSuccessMsg: 'Backup restored successfully ✓',
+        backupErrorMsg: 'Could not read the selected file'
+      }
+    };
+
+    // 3. APPLICATION STATE (Persisted in localStorage)
+    const STORAGE_KEY = 'meta_ahorro_web_state_v1';
+
+    let state = {
+      goals: [],
+      transactions: [],
+      displayCurrency: 'NIO',
+      ratesToUsd: Object.fromEntries(CURRENCIES.map(c => [c.code, c.defaultRateToUsd])),
+      userName: '',
+      isDarkMode: true,
+      language: 'es',
+      fontScale: 1.0,
+      highContrast: false,
+      appLockEnabled: false,
+      appPin: '',
+      showArchived: false
+    };
+
+    let isSessionUnlocked = false;
+    let selectedFormEmoji = '🎯';
+    let selectedFormColor = '#00E676';
+    let currentTxIsDeposit = true;
+    let currentHistoryGoalId = null;
+    let deferredInstallPrompt = null;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state = {
+            ...state,
+            ...parsed,
+            ratesToUsd: {
+              ...Object.fromEntries(CURRENCIES.map(c => [c.code, c.defaultRateToUsd])),
+              ...(parsed.ratesToUsd || {})
+            }
+          };
+        }
+      } catch (e) {
+        console.error('Error loading state:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Error saving state:', e);
+      }
+    }
+
+    function t(key) {
+      return (I18N[state.language] && I18N[state.language][key]) || I18N.es[key] || key;
+    }
+
+    // 4. CURRENCY HELPERS
+    function getCurrencyInfo(code) {
+      return CURRENCIES.find(c => c.code === code) || CURRENCIES[0];
+    }
+
+    function convertCurrency(amount, fromCode, toCode) {
+      if (!amount || fromCode === toCode) return amount || 0;
+      const fromRate = state.ratesToUsd[fromCode] || getCurrencyInfo(fromCode).defaultRateToUsd || 1;
+      const toRate = state.ratesToUsd[toCode] || getCurrencyInfo(toCode).defaultRateToUsd || 1;
+      const inUsd = amount / fromRate;
+      return inUsd * toRate;
+    }
+
+    function formatCurrency(amount, code) {
+      const info = getCurrencyInfo(code);
+      const val = Number.isFinite(amount) ? amount : 0;
+      return `${info.symbol} ${val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    // 5. UI THEME, ACCESSIBILITY & LOCK
+    function applyPreferences() {
+      const html = document.documentElement;
+      if (state.isDarkMode) {
+        html.classList.add('dark');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#050811');
+      } else {
+        html.classList.remove('dark');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f8fafc');
+      }
+
+      html.style.setProperty('--font-scale', state.fontScale);
+      if (state.highContrast) {
+        html.classList.add('high-contrast-mode');
+      } else {
+        html.classList.remove('high-contrast-mode');
+      }
+
+      // Sync Settings Controls
+      document.getElementById('userNameInput').value = state.userName || '';
+      document.getElementById('pinLockToggle').checked = !!state.appLockEnabled;
+      document.getElementById('languageSelect').value = state.language;
+      document.getElementById('fontScaleRange').value = state.fontScale;
+      document.getElementById('fontScaleLabel').textContent = `${Math.round(state.fontScale * 100)}%`;
+      document.getElementById('highContrastToggle').checked = !!state.highContrast;
+
+      const lightBtn = document.getElementById('themeLightBtn');
+      const darkBtn = document.getElementById('themeDarkBtn');
+      if (state.isDarkMode) {
+        darkBtn.className = 'py-2 px-3 rounded-xl text-xs font-extrabold border-2 border-[#00E676] bg-[#00E676]/15 text-[#00E676]';
+        lightBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-500';
+      } else {
+        lightBtn.className = 'py-2 px-3 rounded-xl text-xs font-extrabold border-2 border-emerald-600 bg-emerald-500/15 text-emerald-700';
+        darkBtn.className = 'py-2 px-3 rounded-xl text-xs font-bold border border-slate-300 text-slate-500';
+      }
+
+      // Greeting
+      const greetingEl = document.getElementById('greetingSubtitle');
+      if (state.userName && state.userName.trim().length > 0) {
+        greetingEl.textContent = t('helloUser').replace('%s', state.userName.trim());
+        greetingEl.classList.remove('hidden');
+      } else {
+        greetingEl.classList.add('hidden');
+      }
+
+      // Update static i18n labels
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        el.textContent = t(key);
+      });
+
+      // Check lock screen
+      const lockScreen = document.getElementById('lockScreen');
+      if (state.appLockEnabled && state.appPin && state.appPin.length === 4 && !isSessionUnlocked) {
+        lockScreen.classList.remove('hidden');
+        document.getElementById('unlockPinInput').focus();
+      } else {
+        lockScreen.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('unlockPinInput').addEventListener('input', (e) => {
+      const val = e.target.value.replace(/\D/g, '').slice(0, 4);
+      e.target.value = val;
+      document.getElementById('unlockPinError').classList.add('hidden');
+      if (val.length === 4) {
+        if (val === state.appPin) {
+          isSessionUnlocked = true;
+          e.target.value = '';
+          document.getElementById('lockScreen').classList.add('hidden');
+        } else {
+          document.getElementById('unlockPinError').classList.remove('hidden');
+          e.target.value = '';
+        }
+      }
+    });
+
+    function handlePinToggle(checked) {
+      const setupBox = document.getElementById('pinSetupBox');
+      if (checked) {
+        setupBox.classList.remove('hidden');
+        document.getElementById('newPinInput').focus();
+      } else {
+        state.appLockEnabled = false;
+        state.appPin = '';
+        setupBox.classList.add('hidden');
+        saveState();
+        showToast('Bloqueo por PIN desactivado');
+      }
+    }
+
+    function confirmSetPin() {
+      const pin = document.getElementById('newPinInput').value.replace(/\D/g, '').slice(0, 4);
+      if (pin.length !== 4) {
+        showToast('Ingresa 4 dígitos numéricos');
+        return;
+      }
+      state.appLockEnabled = true;
+      state.appPin = pin;
+      isSessionUnlocked = true;
+      document.getElementById('newPinInput').value = '';
+      document.getElementById('pinSetupBox').classList.add('hidden');
+      saveState();
+      showToast('PIN de seguridad guardado ✓');
+    }
+
+    function saveUserName() {
+      state.userName = document.getElementById('userNameInput').value.trim();
+      saveState();
+      applyPreferences();
+      showToast(t('save') + ' ✓');
+    }
+
+    function setDarkMode(dark) {
+      state.isDarkMode = dark;
+      saveState();
+      applyPreferences();
+      renderDashboard();
+    }
+
+    function setLanguage(lang) {
+      state.language = lang;
+      saveState();
+      applyPreferences();
+      renderDashboard();
+    }
+
+    function setFontScale(val) {
+      state.fontScale = parseFloat(val) || 1.0;
+      saveState();
+      applyPreferences();
+    }
+
+    function setHighContrast(enabled) {
+      state.highContrast = enabled;
+      saveState();
+      applyPreferences();
+    }
+
+    function toggleDrawer(open) {
+      const drawer = document.getElementById('settingsDrawer');
+      const backdrop = document.getElementById('drawerBackdrop');
+      if (open) {
+        backdrop.classList.remove('hidden');
+        drawer.classList.remove('-translate-x-full');
+      } else {
+        backdrop.classList.add('hidden');
+        drawer.classList.add('-translate-x-full');
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toastBanner');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
+    }
+
+    // 6. RENDER DASHBOARD & GOAL CARDS
+    function renderDashboard() {
+      const displayInfo = getCurrencyInfo(state.displayCurrency);
+      document.getElementById('headerCurrencyBadge').textContent = `${displayInfo.flag} ${displayInfo.code}`;
+      document.getElementById('totalSavedLabel').textContent = `${t('totalSaved')} · ${displayInfo.name}`;
+
+      const activeGoals = state.goals.filter(g => !g.isArchived);
+      const archivedGoals = state.goals.filter(g => g.isArchived);
+
+      const totalDisplay = activeGoals.reduce((acc, g) => acc + convertCurrency(g.currentAmount, g.currency, state.displayCurrency), 0);
+      const totalUsd = activeGoals.reduce((acc, g) => acc + convertCurrency(g.currentAmount, g.currency, 'USD'), 0);
+
+      document.getElementById('totalSavedAmount').textContent = `${displayInfo.flag} ${formatCurrency(totalDisplay, state.displayCurrency)}`;
+      document.getElementById('totalSavedCodeBadge').textContent = state.displayCurrency;
+
+      const eqEl = document.getElementById('totalUsdEquivalent');
+      if (state.displayCurrency !== 'USD') {
+        eqEl.textContent = `${t('equivalent')}: ${formatCurrency(totalUsd, 'USD')}`;
+        eqEl.classList.remove('hidden');
+      } else {
+        eqEl.classList.add('hidden');
+      }
+
+      const activeContainer = document.getElementById('activeGoalsContainer');
+      if (activeGoals.length === 0) {
+        activeContainer.innerHTML = renderEmptyStateHtml();
+      } else {
+        activeContainer.innerHTML = activeGoals.map(g => renderGoalCardHtml(g)).join('');
+      }
+
+      const archivedSection = document.getElementById('archivedGoalsSection');
+      const archivedContainer = document.getElementById('archivedGoalsContainer');
+      if (archivedGoals.length > 0) {
+        archivedSection.classList.remove('hidden');
+        document.getElementById('archivedGoalsTitle').textContent = t('archivedGoalsTitle').replace('%d', archivedGoals.length);
+        archivedContainer.innerHTML = archivedGoals.map(g => renderGoalCardHtml(g)).join('');
+        if (state.showArchived) {
+          archivedContainer.classList.remove('hidden');
+          document.getElementById('archivedChevron').classList.add('rotate-180');
+        } else {
+          archivedContainer.classList.add('hidden');
+          document.getElementById('archivedChevron').classList.remove('rotate-180');
+        }
+      } else {
+        archivedSection.classList.add('hidden');
+      }
+    }
+
+    function renderEmptyStateHtml() {
+      const ideas = [
+        { emoji: '✈️', label: t('ideaTrip'), usd: 500 },
+        { emoji: '🛡️', label: t('ideaEmergency'), usd: 1000 },
+        { emoji: '📱', label: t('ideaNewPhone'), usd: 400 }
+      ];
+      return `
+        <div class="bg-white dark:bg-[#101829] border border-slate-200 dark:border-slate-700/70 rounded-3xl p-7 text-center">
+          <div class="w-20 h-20 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-4xl mb-4">
+            🎯
+          </div>
+          <h2 class="text-xl font-extrabold mb-1.5">${t('emptyGoalsTitle')}</h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto mb-5">${t('emptyGoalsDesc')}</p>
+          <button onclick="openGoalModal()" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-extrabold bg-emerald-600 hover:bg-emerald-500 dark:bg-[#00E676] dark:hover:bg-[#00c865] text-white dark:text-[#00210E] transition">
+            <span>+</span>
+            <span>${t('createFirstGoalBtn')}</span>
+          </button>
+          <div class="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800">
+            <p class="text-xs font-semibold text-slate-400 mb-2.5">${t('quickIdeasTitle')}</p>
+            <div class="flex flex-wrap justify-center gap-2">
+              ${ideas.map(idea => `
+                <button
+                  onclick="openGoalWithPreset('${idea.label.replace(/'/g, "\\'")}', ${idea.usd}, '${idea.emoji}')"
+                  class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 hover:border-emerald-500 dark:hover:border-[#00E676] transition"
+                >
+                  ${idea.emoji} ${idea.label}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGoalCardHtml(goal) {
+      const info = getCurrencyInfo(goal.currency);
+      const accent = goal.colorHex || '#00E676';
+      const rawPct = goal.targetAmount > 0 ? (goal.currentAmount / goal.targetAmount) * 100 : 0;
+      const clampedPct = Math.max(0, Math.min(100, rawPct));
+      const isCompleted = goal.currentAmount >= goal.targetAmount && goal.targetAmount > 0;
+      const remaining = Math.max(0, goal.targetAmount - goal.currentAmount);
+      const usdEq = convertCurrency(goal.currentAmount, goal.currency, 'USD');
+
+      let deadlineHtml = '';
+      if (goal.deadlineMillis) {
+        const d = new Date(goal.deadlineMillis);
+        const dateStr = d.toLocaleDateString(state.language === 'en' ? 'en-US' : 'es-ES', {
+          day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
+        });
+        let paceStr = '';
+        if (!isCompleted && remaining > 0) {
+          const diffDays = Math.max(1, (goal.deadlineMillis - Date.now()) / (1000 * 60 * 60 * 24));
+          const weeks = Math.max(1, diffDays / 7);
+          const months = Math.max(1, diffDays / 30);
+          const perW = formatCurrency(remaining / weeks, goal.currency);
+          const perM = formatCurrency(remaining / months, goal.currency);
+          paceStr = ' · ' + t('paceSummary').replace('%s', perW).replace('%s', perM);
+        }
+        deadlineHtml = `<p class="mt-1.5 text-xs font-bold" style="color: ${accent}">📅 ${dateStr}${paceStr}</p>`;
+      }
+
+      return `
+        <article class="bg-white dark:bg-[#101829] rounded-2xl p-5 shadow-sm transition" style="border: 1.5px solid ${accent}${isCompleted ? 'ff' : '88'}">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-full flex items-center justify-center text-xl shrink-0" style="background-color: ${accent}26">
+                ${goal.emoji || '🎯'}
+              </div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-base font-extrabold truncate">${escapeHtml(goal.name)}</h3>
+                  ${isCompleted ? `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded-md" style="background-color: ${accent}2E; color: ${accent}">${t('completedBadge')}</span>` : ''}
+                </div>
+                <div class="mt-1 flex flex-wrap items-center gap-2">
+                  <button
+                    onclick="selectDisplayCurrency('${goal.currency}')"
+                    title="Ver total en ${goal.currency}"
+                    class="text-xs font-extrabold px-2 py-0.5 rounded-md transition"
+                    style="background-color: ${goal.currency === state.displayCurrency ? accent + '30' : 'rgba(148,163,184,0.16)'}; color: ${goal.currency === state.displayCurrency ? accent : 'inherit'}"
+                  >
+                    ${info.flag} ${info.code}
+                  </button>
+                  ${goal.currency !== 'USD' ? `<span class="text-xs text-slate-500 dark:text-slate-400">${t('equivalent')}: ${formatCurrency(usdEq, 'USD')}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <span class="text-sm font-extrabold shrink-0" style="color: ${accent}">${rawPct.toFixed(1)}%</span>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="mt-3.5 w-full h-2.5 rounded-full overflow-hidden" style="background-color: ${accent}26">
+            <div class="h-full rounded-full transition-all duration-300" style="width: ${clampedPct}%; background-color: ${accent}"></div>
+          </div>
+
+          <!-- Amounts -->
+          <div class="mt-3 flex items-center justify-between text-sm font-semibold">
+            <span>${t('saved')}: <strong>${formatCurrency(goal.currentAmount, goal.currency)}</strong></span>
+            <span>${t('goal')}: <strong>${formatCurrency(goal.targetAmount, goal.currency)}</strong></span>
+          </div>
+
+          <p class="mt-1 text-xs font-medium ${isCompleted ? 'font-bold' : 'text-slate-500 dark:text-slate-400'}" style="${isCompleted ? `color: ${accent}` : ''}">
+            ${isCompleted ? t('goalReached') : `${t('remaining')}: ${formatCurrency(remaining, goal.currency)}`}
+          </p>
+
+          ${deadlineHtml}
+
+          <!-- Two-row Button Layout matching Android UX -->
+          <div class="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              onclick="openTxModal(${goal.id})"
+              class="px-4 py-2 rounded-xl text-xs font-extrabold text-[#050811] transition hover:opacity-90 active:scale-95"
+              style="background-color: ${accent}"
+            >
+              ${t('depositBtn')}
+            </button>
+            <button
+              onclick="openHistoryModal(${goal.id})"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:border-slate-400 transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span>${t('historyBtn')}</span>
+            </button>
+          </div>
+
+          <div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between">
+            <button
+              onclick="toggleArchiveGoal(${goal.id})"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-emerald-600 dark:text-[#00E676] hover:bg-emerald-500/10 transition"
+            >
+              ${goal.isArchived ? t('unarchiveBtn') : t('archiveBtn')}
+            </button>
+
+            <div class="flex items-center gap-1">
+              <button
+                onclick="openGoalModal(${goal.id})"
+                aria-label="Editar"
+                class="p-2 rounded-lg text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+              </button>
+              <button
+                onclick="askDeleteGoal(${goal.id})"
+                aria-label="Eliminar"
+                class="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10 transition"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function toggleArchivedSection() {
+      state.showArchived = !state.showArchived;
+      saveState();
+      renderDashboard();
+    }
+
+    // 7. GOAL CRUD & CELEBRATION
+    function populateCurrencySelect(selectId, selectedCode) {
+      const sel = document.getElementById(selectId);
+      sel.innerHTML = CURRENCIES.map(c =>
+        `<option value="${c.code}" ${c.code === selectedCode ? 'selected' : ''}>${c.flag} ${c.code} - ${c.name} (${c.symbol})</option>`
+      ).join('');
+    }
+
+    function renderGoalPickers() {
+      const emojiGrid = document.getElementById('emojiPickerGrid');
+      emojiGrid.innerHTML = GOAL_EMOJIS.map(em => `
+        <button
+          type="button"
+          onclick="selectFormEmoji('${em}')"
+          class="w-9 h-9 rounded-full flex items-center justify-center text-base transition ${em === selectedFormEmoji ? 'bg-emerald-500/25 ring-2 ring-emerald-500 dark:ring-[#00E676]' : 'bg-slate-100 dark:bg-[#050811] hover:opacity-80'}"
+        >${em}</button>
+      `).join('');
+
+      const colorRow = document.getElementById('colorPickerRow');
+      colorRow.innerHTML = GOAL_COLORS.map(hex => `
+        <button
+          type="button"
+          onclick="selectFormColor('${hex}')"
+          class="w-7 h-7 rounded-full flex items-center justify-center transition ${hex.toUpperCase() === selectedFormColor.toUpperCase() ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-[#101829] scale-110' : ''}"
+          style="background-color: ${hex}"
+        >${hex.toUpperCase() === selectedFormColor.toUpperCase() ? '<span class="text-black text-xs font-black">✓</span>' : ''}</button>
+      `).join('');
+    }
+
+    function selectFormEmoji(em) {
+      selectedFormEmoji = em;
+      renderGoalPickers();
+    }
+
+    function selectFormColor(hex) {
+      selectedFormColor = hex;
+      renderGoalPickers();
+    }
+
+    function openGoalWithPreset(name, usdSuggested, emoji) {
+      openGoalModal(null);
+      document.getElementById('goalNameInput').value = name;
+      const converted = Math.max(1, Math.round(convertCurrency(usdSuggested, 'USD', state.displayCurrency)));
+      document.getElementById('goalTargetInput').value = converted;
+      selectedFormEmoji = emoji;
+      renderGoalPickers();
+    }
+
+    function openGoalModal(goalId = null) {
+      const isEdit = goalId !== null;
+      document.getElementById('editGoalId').value = isEdit ? goalId : '';
+      document.getElementById('goalModalTitle').textContent = isEdit ? t('editGoalTitle') : t('newGoalTitle');
+      document.getElementById('goalSubmitBtn').textContent = isEdit ? t('save') : t('create');
+
+      const currencyGroup = document.getElementById('goalCurrencyGroup');
+      const initialGroup = document.getElementById('goalInitialGroup');
+
+      if (isEdit) {
+        const g = state.goals.find(item => item.id === goalId);
+        if (!g) return;
+        currencyGroup.classList.add('hidden');
+        initialGroup.classList.add('hidden');
+        document.getElementById('goalNameInput').value = g.name;
+        document.getElementById('goalTargetInput').value = g.targetAmount;
+        document.getElementById('goalDeadlineInput').value = g.deadlineMillis
+          ? new Date(g.deadlineMillis).toISOString().split('T')[0]
+          : '';
+        selectedFormEmoji = g.emoji || '🎯';
+        selectedFormColor = g.colorHex || '#00E676';
+      } else {
+        currencyGroup.classList.remove('hidden');
+        initialGroup.classList.remove('hidden');
+        populateCurrencySelect('goalCurrencySelect', state.displayCurrency);
+        document.getElementById('goalNameInput').value = '';
+        document.getElementById('goalTargetInput').value = '';
+        document.getElementById('goalInitialInput').value = '0';
+        document.getElementById('goalDeadlineInput').value = '';
+        selectedFormEmoji = '🎯';
+        selectedFormColor = '#00E676';
+      }
+
+      renderGoalPickers();
+      document.getElementById('goalModal').classList.remove('hidden');
+    }
+
+    function submitGoalForm(e) {
+      e.preventDefault();
+      const editIdRaw = document.getElementById('editGoalId').value;
+      const name = document.getElementById('goalNameInput').value.trim();
+      const targetAmount = parseFloat(document.getElementById('goalTargetInput').value) || 0;
+      const deadlineStr = document.getElementById('goalDeadlineInput').value;
+      const deadlineMillis = deadlineStr ? Date.parse(deadlineStr + 'T00:00:00Z') : null;
+
+      if (!name || targetAmount <= 0) return;
+
+      if (editIdRaw) {
+        const id = Number(editIdRaw);
+        const goal = state.goals.find(g => g.id === id);
+        if (goal) {
+          const wasCompleted = goal.currentAmount >= goal.targetAmount;
+          goal.name = name;
+          goal.targetAmount = targetAmount;
+          goal.deadlineMillis = deadlineMillis;
+          goal.emoji = selectedFormEmoji;
+          goal.colorHex = selectedFormColor;
+          if (!wasCompleted && goal.currentAmount >= goal.targetAmount) {
+            triggerCelebration(goal.name);
+          }
+        }
+      } else {
+        const currency = document.getElementById('goalCurrencySelect').value;
+        const initialAmount = Math.max(0, parseFloat(document.getElementById('goalInitialInput').value) || 0);
+        const newId = Date.now();
+        const newGoal = {
+          id: newId,
+          name,
+          currency,
+          targetAmount,
+          currentAmount: initialAmount,
+          deadlineMillis,
+          emoji: selectedFormEmoji,
+          colorHex: selectedFormColor,
+          isArchived: false
+        };
+        state.goals.push(newGoal);
+
+        if (initialAmount > 0) {
+          state.transactions.push({
+            id: newId + 1,
+            goalId: newId,
+            isDeposit: true,
+            originalAmount: initialAmount,
+            originalCurrency: currency,
+            convertedAmount: initialAmount,
+            note: t('initialDepositLabel'),
+            timestamp: Date.now()
+          });
+        }
+        if (initialAmount >= targetAmount) {
+          triggerCelebration(name);
+        }
+      }
+
+      saveState();
+      closeModal('goalModal');
+      renderDashboard();
+    }
+
+    function toggleArchiveGoal(goalId) {
+      const g = state.goals.find(item => item.id === goalId);
+      if (!g) return;
+      g.isArchived = !g.isArchived;
+      saveState();
+      renderDashboard();
+      showToast(g.isArchived ? 'Meta archivada' : 'Meta restaurada');
+    }
+
+    function askDeleteGoal(goalId) {
+      const g = state.goals.find(item => item.id === goalId);
+      if (!g) return;
+      document.getElementById('deleteConfirmMsg').textContent = t('deleteGoalMsg').replace('%s', g.name);
+      document.getElementById('confirmDeleteGoalBtn').onclick = () => {
+        state.goals = state.goals.filter(item => item.id !== goalId);
+        state.transactions = state.transactions.filter(tx => tx.goalId !== goalId);
+        saveState();
+        closeModal('deleteConfirmModal');
+        renderDashboard();
+        showToast('Meta eliminada');
+      };
+      document.getElementById('deleteConfirmModal').classList.remove('hidden');
+    }
+
+    // 8. TRANSACTIONS (DEPOSIT / WITHDRAW / EDIT / DELETE)
+    function openTxModal(goalId, txId = null) {
+      const goal = state.goals.find(g => g.id === goalId);
+      if (!goal) return;
+      document.getElementById('txGoalId').value = goalId;
+      document.getElementById('editTxId').value = txId || '';
+
+      if (txId) {
+        const tx = state.transactions.find(item => item.id === txId);
+        if (!tx) return;
+        document.getElementById('txModalTitle').textContent = t('editMovementTitle');
+        setTxType(tx.isDeposit);
+        populateCurrencySelect('txCurrencySelect', tx.originalCurrency);
+        document.getElementById('txAmountInput').value = tx.originalAmount;
+        document.getElementById('txNoteInput').value = tx.note || '';
+      } else {
+        document.getElementById('txModalTitle').textContent = `${t('movementTitle')}: ${goal.name}`;
+        setTxType(true);
+        populateCurrencySelect('txCurrencySelect', goal.currency);
+        document.getElementById('txAmountInput').value = '';
+        document.getElementById('txNoteInput').value = '';
+      }
+
+      updateTxConversionPreview();
+      document.getElementById('txModal').classList.remove('hidden');
+    }
+
+    function setTxType(isDeposit) {
+      currentTxIsDeposit = isDeposit;
+      const depBtn = document.getElementById('txTypeDepositBtn');
+      const witBtn = document.getElementById('txTypeWithdrawBtn');
+      depBtn.textContent = t('depositChip');
+      witBtn.textContent = t('withdrawChip');
+
+      if (isDeposit) {
+        depBtn.className = 'py-2.5 rounded-xl text-sm font-extrabold border-2 border-emerald-500 dark:border-[#00E676] bg-emerald-500/15 text-emerald-700 dark:text-[#00E676]';
+        witBtn.className = 'py-2.5 rounded-xl text-sm font-bold border border-slate-300 dark:border-slate-700 text-slate-500';
+      } else {
+        witBtn.className = 'py-2.5 rounded-xl text-sm font-extrabold border-2 border-rose-500 bg-rose-500/15 text-rose-500';
+        depBtn.className = 'py-2.5 rounded-xl text-sm font-bold border border-slate-300 dark:border-slate-700 text-slate-500';
+      }
+    }
+
+    function updateTxConversionPreview() {
+      const goalId = Number(document.getElementById('txGoalId').value);
+      const goal = state.goals.find(g => g.id === goalId);
+      const previewEl = document.getElementById('txConversionPreview');
+      if (!goal) return;
+
+      const txCurr = document.getElementById('txCurrencySelect').value;
+      const val = parseFloat(document.getElementById('txAmountInput').value) || 0;
+      if (val > 0 && txCurr !== goal.currency) {
+        const converted = convertCurrency(val, txCurr, goal.currency);
+        previewEl.textContent = `${t('equivalent')}: ${formatCurrency(converted, goal.currency)}`;
+        previewEl.classList.remove('hidden');
+      } else {
+        previewEl.classList.add('hidden');
+      }
+    }
+
+    function submitTxForm(e) {
+      e.preventDefault();
+      const goalId = Number(document.getElementById('txGoalId').value);
+      const editTxIdRaw = document.getElementById('editTxId').value;
+      const goal = state.goals.find(g => g.id === goalId);
+      if (!goal) return;
+
+      const txCurrency = document.getElementById('txCurrencySelect').value;
+      const originalAmount = parseFloat(document.getElementById('txAmountInput').value) || 0;
+      const note = document.getElementById('txNoteInput').value.trim() || (currentTxIsDeposit ? t('depositChip') : t('withdrawChip'));
+
+      if (originalAmount <= 0) return;
+
+      const convertedAmount = convertCurrency(originalAmount, txCurrency, goal.currency);
+      const wasCompleted = goal.currentAmount >= goal.targetAmount;
+
+      if (editTxIdRaw) {
+        const txId = Number(editTxIdRaw);
+        const oldTx = state.transactions.find(item => item.id === txId);
+        if (oldTx) {
+          // Revert old transaction effect
+          goal.currentAmount = oldTx.isDeposit
+            ? Math.max(0, goal.currentAmount - oldTx.convertedAmount)
+            : goal.currentAmount + oldTx.convertedAmount;
+
+          // Apply new values
+          oldTx.isDeposit = currentTxIsDeposit;
+          oldTx.originalAmount = originalAmount;
+          oldTx.originalCurrency = txCurrency;
+          oldTx.convertedAmount = convertedAmount;
+          oldTx.note = note;
+
+          goal.currentAmount = currentTxIsDeposit
+            ? goal.currentAmount + convertedAmount
+            : Math.max(0, goal.currentAmount - convertedAmount);
+        }
+      } else {
+        state.transactions.push({
+          id: Date.now(),
+          goalId,
+          isDeposit: currentTxIsDeposit,
+          originalAmount,
+          originalCurrency: txCurrency,
+          convertedAmount,
+          note,
+          timestamp: Date.now()
+        });
+        goal.currentAmount = currentTxIsDeposit
+          ? goal.currentAmount + convertedAmount
+          : Math.max(0, goal.currentAmount - convertedAmount);
+      }
+
+      if (!wasCompleted && goal.currentAmount >= goal.targetAmount) {
+        triggerCelebration(goal.name);
+      }
+
+      saveState();
+      closeModal('txModal');
+      renderDashboard();
+      if (currentHistoryGoalId === goalId && !document.getElementById('historyModal').classList.contains('hidden')) {
+        openHistoryModal(goalId);
+      }
+    }
+
+    function deleteTransaction(goalId, txId) {
+      const goal = state.goals.find(g => g.id === goalId);
+      const tx = state.transactions.find(item => item.id === txId);
+      if (!goal || !tx) return;
+
+      goal.currentAmount = tx.isDeposit
+        ? Math.max(0, goal.currentAmount - tx.convertedAmount)
+        : goal.currentAmount + tx.convertedAmount;
+
+      state.transactions = state.transactions.filter(item => item.id !== txId);
+      saveState();
+      renderDashboard();
+      openHistoryModal(goalId);
+    }
+
+    // 9. HISTORY MODAL & CANVAS GROWTH CHART
+    function openHistoryModal(goalId) {
+      currentHistoryGoalId = goalId;
+      const goal = state.goals.find(g => g.id === goalId);
+      if (!goal) return;
+
+      const accent = goal.colorHex || '#00E676';
+      document.getElementById('historyModalTitle').textContent = `${goal.emoji || '🎯'} ${t('historyBtn')}: ${goal.name}`;
+      document.getElementById('historyChartTitle').style.color = accent;
+
+      const goalTxs = state.transactions
+        .filter(tx => tx.goalId === goalId)
+        .sort((a, b) => b.timestamp - a.timestamp);
+
+      const listEl = document.getElementById('historyListContainer');
+      const chartWrapper = document.getElementById('historyChartWrapper');
+
+      if (goalTxs.length === 0) {
+        chartWrapper.classList.add('hidden');
+        listEl.innerHTML = `<p class="py-8 text-center text-sm text-slate-500 dark:text-slate-400">${t('noMovements')}</p>`;
+      } else {
+        chartWrapper.classList.remove('hidden');
+        listEl.innerHTML = goalTxs.map(tx => {
+          const sign = tx.isDeposit ? '+' : '-';
+          const dateStr = new Date(tx.timestamp).toLocaleDateString(state.language === 'en' ? 'en-US' : 'es-ES', {
+            day: '2-digit', month: 'short', year: 'numeric'
+          });
+          return `
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-sm font-bold truncate">${escapeHtml(tx.note)}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                  ${dateStr} · <span class="font-bold ${tx.isDeposit ? 'text-emerald-600 dark:text-[#00E676]' : 'text-rose-500'}">${sign}${formatCurrency(tx.convertedAmount, goal.currency)}</span>
+                  (${formatCurrency(tx.originalAmount, tx.originalCurrency)})
+                </p>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openTxModal(${goal.id}, ${tx.id})" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" title="Editar">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                  </svg>
+                </button>
+                <button onclick="deleteTransaction(${goal.id}, ${tx.id})" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10" title="Eliminar">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('historyModal').classList.remove('hidden');
+      if (goalTxs.length > 0) {
+        requestAnimationFrame(() => drawGrowthChart(goalTxs, accent));
+      }
+    }
+
+    function drawGrowthChart(goalTxsDesc, accentColor) {
+      const canvas = document.getElementById('growthChartCanvas');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const pad = 12;
+
+      const chronological = [...goalTxsDesc].reverse();
+      const points = [0];
+      let running = 0;
+      for (const tx of chronological) {
+        running = tx.isDeposit ? running + tx.convertedAmount : Math.max(0, running - tx.convertedAmount);
+        points.push(running);
+      }
+
+      const maxVal = Math.max(1, ...points);
+      const usableW = Math.max(1, w - pad * 2);
+      const usableH = Math.max(1, h - pad * 2);
+      const stepX = points.length > 1 ? usableW / (points.length - 1) : usableW;
+
+      const coords = points.map((val, idx) => ({
+        x: pad + idx * stepX,
+        y: pad + usableH * (1 - val / maxVal)
+      }));
+
+      ctx.clearRect(0, 0, w, h);
+
+      if (coords.length >= 2) {
+        const grad = ctx.createLinearGradient(0, pad, 0, h - pad);
+        grad.addColorStop(0, accentColor + '55');
+        grad.addColorStop(1, accentColor + '05');
+
+        ctx.beginPath();
+        ctx.moveTo(coords[0].x, h - pad);
+        coords.forEach(pt => ctx.lineTo(pt.x, pt.y));
+        ctx.lineTo(coords[coords.length - 1].x, h - pad);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(coords[0].x, coords[0].y);
+        for (let i = 1; i < coords.length; i++) {
+          ctx.lineTo(coords[i].x, coords[i].y);
+        }
+        ctx.strokeStyle = accentColor;
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+
+      coords.forEach(pt => {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = accentColor;
+        ctx.fill();
+      });
+    }
+
+    // 10. CURRENCY MODAL & LIVE EXCHANGE RATES SYNC
+    function openCurrencyModal() {
+      document.getElementById('currencySearchInput').value = '';
+      document.getElementById('ratesSyncStatusText').classList.add('hidden');
+      renderCurrencyList();
+      document.getElementById('currencyModal').classList.remove('hidden');
+    }
+
+    function renderCurrencyList() {
+      const q = document.getElementById('currencySearchInput').value.trim().toLowerCase();
+      const filtered = CURRENCIES.filter(c =>
+        !q || c.code.toLowerCase().includes(q) || c.name.toLowerCase().includes(q) || c.symbol.toLowerCase().includes(q)
+      );
+
+      document.getElementById('currencyListContainer').innerHTML = filtered.map(c => {
+        const rate = state.ratesToUsd[c.code] || c.defaultRateToUsd;
+        const isSelected = c.code === state.displayCurrency;
+        return `
+          <div class="py-2.5 flex items-center justify-between gap-2">
+            <button onclick="selectDisplayCurrency('${c.code}')" class="flex-1 text-left">
+              <p class="text-sm font-bold ${isSelected ? 'text-emerald-600 dark:text-[#00E676]' : ''}">
+                ${c.flag} ${c.code} · ${c.name} ${isSelected ? '✓' : ''}
+              </p>
+              ${c.code !== 'USD' ? `<p class="text-xs text-slate-500 dark:text-slate-400">1 US$ = ${rate.toFixed(2)} ${c.symbol}</p>` : ''}
+            </button>
+            ${c.code !== 'USD' ? `
+              <button onclick="editManualRate('${c.code}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-[#050811] border border-slate-300 dark:border-slate-700 hover:border-emerald-500">
+                ✏️ Tasa
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectDisplayCurrency(code) {
+      state.displayCurrency = code;
+      saveState();
+      renderDashboard();
+      if (!document.getElementById('currencyModal').classList.contains('hidden')) {
+        renderCurrencyList();
+      }
+    }
+
+    function editManualRate(code) {
+      const info = getCurrencyInfo(code);
+      const current = state.ratesToUsd[code] || info.defaultRateToUsd;
+      const container = document.getElementById('currencyListContainer');
+      // Inline rate editor inside list without browser prompt()
+      const existing = document.getElementById('inlineRateEditor');
+      if (existing) existing.remove();
+
+      const editorHtml = `
+        <div id="inlineRateEditor" class="my-2 p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 flex items-center gap-2">
+          <span class="text-xs font-bold shrink-0">1 US$ → ${code}:</span>
+          <input id="manualRateValInput" type="number" step="any" min="0.0001" value="${current}" class="flex-1 px-2.5 py-1.5 text-sm rounded-lg bg-white dark:bg-[#050811] border border-slate-300 dark:border-slate-700" />
+          <button onclick="saveManualRate('${code}')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 dark:bg-[#00E676] text-white dark:text-[#00210E]">OK</button>
+        </div>
+      `;
+      container.insertAdjacentHTML('afterbegin', editorHtml);
+      document.getElementById('manualRateValInput').focus();
+    }
+
+    function saveManualRate(code) {
+      const val = parseFloat(document.getElementById('manualRateValInput').value);
+      if (val && val > 0) {
+        state.ratesToUsd[code] = val;
+        saveState();
+        renderDashboard();
+        renderCurrencyList();
+        showToast(`Tasa ${code} actualizada ✓`);
+      }
+    }
+
+    async function syncLiveRates() {
+      const btn = document.getElementById('syncRatesBtn');
+      const label = document.getElementById('syncRatesLabel');
+      const statusEl = document.getElementById('ratesSyncStatusText');
+      btn.disabled = true;
+      label.textContent = t('syncingRates');
+      statusEl.classList.add('hidden');
+
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/USD');
+        if (!res.ok) throw new Error('Network error');
+        const data = await res.json();
+        if (data && data.rates) {
+          CURRENCIES.forEach(c => {
+            if (c.code !== 'USD' && typeof data.rates[c.code] === 'number') {
+              state.ratesToUsd[c.code] = data.rates[c.code];
+            }
+          });
+          saveState();
+          renderDashboard();
+          renderCurrencyList();
+          statusEl.textContent = t('ratesSyncedOk');
+          statusEl.classList.remove('hidden');
+        } else {
+          throw new Error('Invalid payload');
+        }
+      } catch (err) {
+        statusEl.textContent = t('ratesSyncedFail');
+        statusEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        label.textContent = t('syncRatesBtn');
+      }
+    }
+
+    // 11. BACKUP EXPORT & IMPORT (100% Compatible with Android BackupManager JSON & CSV)
+    function exportBackup(asCsv) {
+      let content = '';
+      let filename = '';
+      let mime = '';
+
+      if (asCsv) {
+        const lines = ['goal_id,goal_name,goal_currency,target_amount,current_amount,tx_id,is_deposit,original_amount,original_currency,converted_amount,note,timestamp'];
+        for (const g of state.goals) {
+          const gTxs = state.transactions.filter(tx => tx.goalId === g.id);
+          if (gTxs.length === 0) {
+            lines.push(`${g.id},"${g.name.replace(/"/g, '""')}",${g.currency},${g.targetAmount},${g.currentAmount},,,,,,,`);
+          } else {
+            for (const tx of gTxs) {
+              lines.push(`${g.id},"${g.name.replace(/"/g, '""')}",${g.currency},${g.targetAmount},${g.currentAmount},${tx.id},${tx.isDeposit},${tx.originalAmount},${tx.originalCurrency},${tx.convertedAmount},"${(tx.note || '').replace(/"/g, '""')}",${tx.timestamp}`);
+            }
+          }
+        }
+        content = lines.join('\n');
+        filename = 'meta_ahorro_backup.csv';
+        mime = 'text/csv;charset=utf-8;';
+      } else {
+        // Exact schema used by Meta Ahorro Android BackupManager
+        const payload = {
+          version: 1,
+          exportedAt: Date.now(),
+          displayCurrency: state.displayCurrency,
+          goals: state.goals.map(g => ({
+            id: g.id,
+            name: g.name,
+            currency: g.currency,
+            targetAmount: g.targetAmount,
+            currentAmount: g.currentAmount,
+            deadlineMillis: g.deadlineMillis || null,
+            emoji: g.emoji || '🎯',
+            colorHex: g.colorHex || '#00E676',
+            isArchived: !!g.isArchived
+          })),
+          transactions: state.transactions.map(tx => ({
+            id: tx.id,
+            goalId: tx.goalId,
+            isDeposit: !!tx.isDeposit,
+            originalAmount: tx.originalAmount,
+            originalCurrency: tx.originalCurrency,
+            convertedAmount: tx.convertedAmount,
+            note: tx.note || '',
+            timestamp: tx.timestamp || Date.now()
+          }))
+        };
+        content = JSON.stringify(payload, null, 2);
+        filename = 'meta_ahorro_backup.json';
+        mime = 'application/json;charset=utf-8;';
+      }
+
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(t('backupSuccessMsg'));
+    }
+
+    function importBackupFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const raw = (e.target.result || '').trim();
+          if (raw.startsWith('{')) {
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed.goals)) throw new Error('Invalid JSON backup');
+
+            state.goals = parsed.goals.map(g => ({
+              id: Number(g.id) || Date.now() + Math.random(),
+              name: String(g.name || 'Meta'),
+              currency: String(g.currency || 'USD'),
+              targetAmount: Number(g.targetAmount) || 0,
+              currentAmount: Number(g.currentAmount) || 0,
+              deadlineMillis: g.deadlineMillis ? Number(g.deadlineMillis) : null,
+              emoji: String(g.emoji || '🎯'),
+              colorHex: String(g.colorHex || '#00E676'),
+              isArchived: !!g.isArchived
+            }));
+
+            state.transactions = Array.isArray(parsed.transactions)
+              ? parsed.transactions.map(tx => ({
+                  id: Number(tx.id) || Date.now() + Math.random(),
+                  goalId: Number(tx.goalId),
+                  isDeposit: !!tx.isDeposit,
+                  originalAmount: Number(tx.originalAmount) || 0,
+                  originalCurrency: String(tx.originalCurrency || 'USD'),
+                  convertedAmount: Number(tx.convertedAmount) || 0,
+                  note: String(tx.note || ''),
+                  timestamp: Number(tx.timestamp) || Date.now()
+                }))
+              : [];
+
+            if (parsed.displayCurrency) {
+              state.displayCurrency = parsed.displayCurrency;
+            }
+          } else {
+            // Basic CSV parser fallback
+            const lines = raw.split(/\r?\n/).filter(l => l.trim().length > 0);
+            if (lines.length < 2) throw new Error('Empty CSV');
+            const goalsMap = new Map();
+            const importedTxs = [];
+
+            for (let i = 1; i < lines.length; i++) {
+              const cols = parseCsvLine(lines[i]);
+              if (cols.length < 5) continue;
+              const gid = Number(cols[0]) || (Date.now() + i);
+              if (!goalsMap.has(gid)) {
+                goalsMap.set(gid, {
+                  id: gid,
+                  name: cols[1] || 'Meta',
+                  currency: cols[2] || 'USD',
+                  targetAmount: Number(cols[3]) || 0,
+                  currentAmount: Number(cols[4]) || 0,
+                  deadlineMillis: null,
+                  emoji: '🎯',
+                  colorHex: '#00E676',
+                  isArchived: false
+                });
+              }
+              if (cols[5] && cols[7]) {
+                importedTxs.push({
+                  id: Number(cols[5]) || (Date.now() + i * 10),
+                  goalId: gid,
+                  isDeposit: cols[6] === 'true',
+                  originalAmount: Number(cols[7]) || 0,
+                  originalCurrency: cols[8] || cols[2] || 'USD',
+                  convertedAmount: Number(cols[9]) || 0,
+                  note: cols[10] || '',
+                  timestamp: Number(cols[11]) || Date.now()
+                });
+              }
+            }
+            state.goals = Array.from(goalsMap.values());
+            state.transactions = importedTxs;
+          }
+
+          saveState();
+          renderDashboard();
+          toggleDrawer(false);
+          showToast(t('backupSuccessMsg'));
+        } catch (err) {
+          console.error(err);
+          showToast(t('backupErrorMsg'));
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function parseCsvLine(line) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current);
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current);
+      return result;
+    }
+
+    // 12. FIREWORKS CELEBRATION ANIMATION
+    let fireworksAnimId = null;
+
+    function triggerCelebration(goalName) {
+      document.getElementById('celebrationGoalLabel').textContent = t('celebrationSubtitle').replace('%s', goalName);
+      document.getElementById('celebrationOverlay').classList.remove('hidden');
+
+      const canvas = document.getElementById('fireworksCanvas');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const ctx = canvas.getContext('2d');
+
+      const bursts = [
+        { x: 0.24, y: 0.25, start: 0.0, dur: 0.45, r: 0.24, color: '#00E676', rays: 14 },
+        { x: 0.76, y: 0.22, start: 0.12, dur: 0.45, r: 0.23, color: '#FFD600', rays: 12 },
+        { x: 0.50, y: 0.18, start: 0.24, dur: 0.48, r: 0.28, color: '#00E5FF', rays: 16 },
+        { x: 0.22, y: 0.58, start: 0.38, dur: 0.45, r: 0.22, color: '#FF4081', rays: 12 },
+        { x: 0.78, y: 0.55, start: 0.48, dur: 0.45, r: 0.24, color: '#B388FF', rays: 14 },
+        { x: 0.50, y: 0.34, start: 0.58, dur: 0.42, r: 0.26, color: '#00E676', rays: 16 }
+      ];
+
+      const startTime = performance.now();
+      const totalDuration = 3400;
+
+      function frame(now) {
+        const tNorm = (now - startTime) / totalDuration;
+        if (tNorm >= 1) {
+          closeCelebration();
+          return;
+        }
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const minDim = Math.min(canvas.width, canvas.height);
+
+        bursts.forEach(b => {
+          const localT = (tNorm - b.start) / b.dur;
+          if (localT >= 0 && localT <= 1) {
+            const ease = 1 - Math.pow(1 - localT, 2);
+            const alpha = Math.max(0, 1 - localT);
+            const cx = canvas.width * b.x;
+            const cy = canvas.height * b.y + localT * localT * 36;
+            const maxR = minDim * b.r;
+
+            for (let i = 0; i < b.rays; i++) {
+              const angle = (2 * Math.PI * i) / b.rays;
+              const cosA = Math.cos(angle);
+              const sinA = Math.sin(angle);
+              const innerR = maxR * ease * 0.35;
+              const outerR = maxR * ease;
+
+              ctx.beginPath();
+              ctx.moveTo(cx + cosA * innerR, cy + sinA * innerR);
+              ctx.lineTo(cx + cosA * outerR, cy + sinA * outerR);
+              ctx.strokeStyle = b.color;
+              ctx.globalAlpha = alpha;
+              ctx.lineWidth = 4.5 * (1 - localT * 0.4);
+              ctx.lineCap = 'round';
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.arc(cx + cosA * (outerR + 8), cy + sinA * (outerR + 8), 3.8 * (1 - localT * 0.5), 0, Math.PI * 2);
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+          }
+        });
+
+        fireworksAnimId = requestAnimationFrame(frame);
+      }
+
+      cancelAnimationFrame(fireworksAnimId);
+      fireworksAnimId = requestAnimationFrame(frame);
+    }
+
+    function closeCelebration() {
+      cancelAnimationFrame(fireworksAnimId);
+      document.getElementById('celebrationOverlay').classList.add('hidden');
+    }
+
+    // 13. HELPERS & PWA MANIFEST + SERVICE WORKER REGISTRATION
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function initPwa() {
+      // Dynamic SVG App Icon as Data URI for Manifest
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#050811"/><circle cx="256" cy="256" r="176" fill="#00E676" fill-opacity="0.16" stroke="#00E676" stroke-width="18"/><text x="256" y="305" font-size="190" text-anchor="middle">🎯</text></svg>`;
+      const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+      const manifest = {
+        name: 'Meta Ahorro',
+        short_name: 'Meta Ahorro',
+        description: 'Organiza tus metas de ahorro multimoneda, ritmo semanal/mensual y respaldos JSON/CSV.',
+        start_url: './',
+        display: 'standalone',
+        background_color: '#050811',
+        theme_color: '#050811',
+        icons: [
+          { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestLink = document.createElement('link');
+      manifestLink.rel = 'manifest';
+      manifestLink.href = URL.createObjectURL(manifestBlob);
+      document.head.appendChild(manifestLink);
+
+      // Register inline Service Worker when served over HTTPS or localhost
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        const swCode = `
+          const CACHE_NAME = 'meta-ahorro-pwa-v1';
+          self.addEventListener('install', (e) => {
+            self.skipWaiting();
+          });
+          self.addEventListener('activate', (e) => {
+            e.waitUntil(clients.claim());
+          });
+          self.addEventListener('fetch', (e) => {
+            if (e.request.method !== 'GET') return;
+            e.respondWith(
+              fetch(e.request)
+                .then((res) => {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy));
+                  return res;
+                })
+                .catch(() => caches.match(e.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btn = document.getElementById('installPwaBtn');
+        btn.classList.remove('hidden');
+        btn.classList.add('inline-flex');
+      });
+    }
+
+    async function promptInstallPwa() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        document.getElementById('installPwaBtn').classList.add('hidden');
+      }
+      deferredInstallPrompt = null;
+    }
+
+    // Boot App
+    loadState();
+    applyPreferences();
+    renderDashboard();
+    initPwa();
+  </script>
+</body>
+</html>
